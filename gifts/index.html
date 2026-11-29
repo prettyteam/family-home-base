@@ -208,6 +208,7 @@ const KEY_STORE = "gx_key";
 const PEOPLE = ["Grayson", "Julian", "Hannah", "Oliver", "Mom", "Dad", "Joe"];
 
 const $ = s => document.querySelector(s);
+const noteHtml = n => { const m = String(n).match(/https?:\/\/\S+/); const t = esc(String(n).replace(/\s*https?:\/\/\S+/g, "").trim()); return m ? `${t} <a href="${esc(m[0])}" target="_blank" rel="noopener">Open link ›</a>` : t; };
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => "$" + Number(n || 0).toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
@@ -261,7 +262,7 @@ function itemHtml(g){
         <div class="meta">${[niceDate(g.date), g.store].filter(Boolean).map(esc).join(" · ")}</div></div>
       <div class="amt num"><div class="half">${fmt(g.amount)}</div>${g.status === "Idea" ? `<div class="full">not counted</div>` : ""}</div>
     </div>
-    ${g.note ? `<div class="note">${esc(g.note)}</div>` : ""}
+    ${g.note ? `<div class="note">${noteHtml(g.note)}</div>` : ""}
     <div class="row">
       <span class="tag ${esc(g.status)}">${esc(g.status)}</span>
       <button class="btn small" data-photo="${esc(g.id)}" ${g.hasPhoto ? "" : "disabled"}>${g.hasPhoto ? "See photo" : "No photo"}</button>
