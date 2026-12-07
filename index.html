@@ -432,10 +432,11 @@ function homeTasksList(kid, d){
   return `<ul class="list">${list.map(t => { const on = choreDone(kid,d,t.key);
     return `<li class="${on?"done":""}"><input type="checkbox" class="check" data-chore="${choreId(kid,d,t.key)}" ${on?"checked":""} ${readOnly?"disabled":""} aria-label="${esc(t.label)}"><div class="grow"><div class="t">${esc(t.label)}</div></div>${on?`<span class="chip good">Done</span>`:""}</li>`; }).join("")}</ul>`;
 }
-/* The au pair's daily checklist, from the Daily Duties in Family Facts. school:true = school days only. */
+/* The au pair's daily checklist, from the Daily Duties in Family Facts. school:true = school days only. days:[1,5] = only on those weekdays (0 Sun … 6 Sat). */
 const NANNY_TASKS = [
   {key:"n-breakfast", label:"6:00 wake-up: breakfast, Grayson's morning meds, teeth brushed", school:true},
   {key:"n-laundry", label:"Laundry: put the boys' shirts on hangers and leave them over the staircase railing for them to hang up"},
+  {key:"n-julian-laundry", label:"Julian's laundry day: wash and dry his clothes, shirts on hangers over the railing", days:[1,5]},
   {key:"n-beds", label:"Tidy beds"},
   {key:"n-gear", label:"Clothes, uniforms and gear ready for practices and games"},
   {key:"n-snack", label:"After-school snack: apple and peanut butter for Grayson, bagel and cream cheese for Julian", school:true},
@@ -449,7 +450,7 @@ const NANNY_TASKS = [
 function noSchoolToday(){ const t = new Date(), k = t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0"); return (S.noSchool||[]).indexOf(k) >= 0; }
 function nannyTasksPanel(){
   const d = new Date(), wd = d.getDay(), school = wd > 0 && wd < 6 && !noSchoolToday();
-  const list = NANNY_TASKS.filter(t => !t.school || school), n = list.filter(t => choreDone("nanny", d, t.key)).length;
+  const list = NANNY_TASKS.filter(t => (!t.school || school) && (!t.days || t.days.indexOf(wd) >= 0)), n = list.filter(t => choreDone("nanny", d, t.key)).length;
   return `<section class="panel"><h3>${esc(nannyName())}'s daily checklist · ${n} of ${list.length}</h3><ul class="list">${list.map(t => { const on = choreDone("nanny", d, t.key);
     return `<li class="${on?"done":""}"><input type="checkbox" class="check" data-chore="${choreId("nanny",d,t.key)}" ${on?"checked":""} ${readOnly?"disabled":""} aria-label="${esc(t.label)}"><div class="grow"><div class="t">${esc(t.label)}</div></div>${on?`<span class="chip good">Done</span>`:""}</li>`; }).join("")}</ul>
     <p class="note" style="margin-top:10px">Starts fresh every morning.</p></section>`;
