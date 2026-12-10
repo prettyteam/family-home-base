@@ -130,6 +130,12 @@ details.cat[open] summary::after{transform:rotate(-135deg)}
 .rbar button{border:0;background:none;color:var(--ink);font:inherit;font-size:11px;letter-spacing:.18em;text-transform:uppercase;padding:6px 2px;cursor:pointer}
 body:has(.rbar:not([hidden])){padding-bottom:calc(56px + env(safe-area-inset-bottom))}
 .seen{margin:2px 0 0;color:var(--muted);font-size:13px;text-align:center}
+.owe .label{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.owe .big{font:600 34px/1.1 var(--display);margin:4px 0 4px}
+.owe .olist{margin-top:12px;border-top:1px solid var(--line)}
+.owe .orow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.owe .orow small{display:block;color:var(--muted);font-size:13px}
+.owe .orow b{white-space:nowrap}
 .balance .seen{text-align:left;margin-top:10px}
 /* Home: greeting, MENU between two fine lines, then plain squares two across (same as Family Home Base and the salon apps) */
 .home{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 8px}
@@ -270,6 +276,20 @@ function itemHtml(g){
     </div></article>`;
 }
 
+
+/* ---------- Joe Owes Me (her ask 12-10): every bought gift for Joseph, Joe pays her back ---------- */
+const OWE_FOR = "Joseph";
+const oweList = () => forWho(OWE_FOR).filter(counts).sort((a, b) => a.date.localeCompare(b.date));
+function oweHtml(){
+  const L = oweList(); if (!L.length) return "";
+  return `<section class="card owe" aria-label="Joe Owes Me" style="margin-top:14px">
+    <div class="label">Joe Owes Me</div>
+    <div class="big num">${fmt(sumOf(L))}</div>
+    <p class="sub" style="margin:0">Every gift for ${OWE_FOR}. Joe pays you back.</p>
+    <div class="olist">${L.map(g => `<div class="orow"><div>${esc(g.what)}<small>${[niceDate(g.date), g.store].filter(Boolean).map(esc).join(" · ")}</small></div><b class="num">${fmt(g.amount)}</b></div>`).join("")}</div>
+  </section>`;
+}
+
 function giftsHtml(){
   const total = sumOf(S.items), bought = S.items.filter(counts).length;
   const list = everyone().filter(w => forWho(w).length);
@@ -277,7 +297,7 @@ function giftsHtml(){
       <div class="label">Spent on Christmas so far</div>
       <div class="big num">${fmt(total)}</div>
       <div class="people num">${everyone().map(w => `<div><span>${esc(w)}</span><b>${fmt(sumOf(forWho(w)))}</b></div>`).join("")}</div>
-    </section>
+    </section>${oweHtml()}
     <div class="actions"><button class="btn primary" id="addBtn">+ Add a gift</button></div>
     <p class="sub">${bought} gift${bought === 1 ? "" : "s"} bought. Tap a name to see each gift.</p>`;
   if (!list.length) return html + `<div class="empty">Nothing added yet.</div>`;
@@ -295,6 +315,7 @@ function homeHtml(){
   const d = new Date(), xmas = new Date(d.getFullYear(), 11, 25), days = Math.ceil((xmas - new Date(d.toDateString())) / 864e5);
   const sq = (attrs, label, sub) => `<button type="button" ${attrs}><span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</button>`;
   const tiles = [sq('data-go="add"', "Add a gift", "Photo of the order"), sq('data-go="list"', "All gifts", fmt(sumOf(S.items)) + " total")]
+    .concat(oweList().length ? [sq('data-go="list" data-owe="1"', "Joe Owes Me", fmt(sumOf(oweList())))] : [])
     .concat(everyone().map(w => { const n = forWho(w).filter(counts).length;
       return sq(`data-go="list" data-opencat="${esc(w)}"`, w, n ? fmt(sumOf(forWho(w))) + " · " + n + " gift" + (n === 1 ? "" : "s") : "Nothing yet"); }));
   return `<section class="home">
@@ -319,6 +340,7 @@ function render(){
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
     if (b.dataset.go === "add") return openForm(null);
     if (b.dataset.opencat) { S.open = {}; S.open[b.dataset.opencat] = true; }
+    if (b.dataset.owe) { S.tab = "list"; render(); const o = document.querySelector(".owe"); if (o) o.scrollIntoView({block:"start"}); return; }
     S.tab = b.dataset.go; render(); window.scrollTo(0, 0);
   });
   document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
