@@ -1010,9 +1010,47 @@ function drawPage(){
 
   if(tab === "home"){ m.innerHTML = top + renderHome(); bind(); return; }
   if(tab === "schedule"){ m.innerHTML = top + renderSchedule(); bind(); fitSched(); return; }
-  const body = {today:renderToday, hours:renderHours, school:renderSchool, activities:renderActivities, todos:renderTodos, notes:renderNotes, contacts:renderContacts, groceries:renderGroceries}[tab]();
+  const body = {today:renderToday, hours:renderHours, school:renderSchool, activities:renderActivities, todos:renderTodos, notes:renderNotes, contacts:renderContacts, groceries:renderGroceries, wrap:renderWrap}[tab]();
   m.innerHTML = top + body;
   bind();
+}
+
+/* ---------- Gifts to Wrap (Dec 15 2026, Alexandra: "add the boys xmas lists without cost for jeca ... so she can track the gifts she wraps").
+   The boys' bought Christmas gifts, by boy, with a Wrapped box. The gift script sends names only: no prices, stores, links or photos.
+   Grown-ups only: the boys' passcodes are refused by the script, and kid view never shows this. Ticking Wrapped also marks it in Alexandra's gift tracker. */
+const GIFT_API = "https://script.google.com/macros/s/AKfycbx9ZpBSWFRlPCrRrLzJWd_AgjuoQnqKUdSDZWDu-7CkaknkcJxic_bo_DWsIzOinG90eg/exec";
+const WRAP_KIDS = ["Grayson","Julian"];
+const wrapSeason = () => { const t = new Date(); return t.getMonth() === 11 || (t.getMonth() === 10 && t.getDate() >= 15); };
+let WRAP = {items:null, err:"", busy:false, at:0};
+async function wrapLoad(op, extra){
+  if(WRAP.busy && !op) return; WRAP.busy = true;
+  try {
+    const r = await fetch(GIFT_API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(Object.assign({type:"giftwrap", pin, op: op || "list"}, extra || {}))});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error === "bad_pin" ? "Only Alexandra and " + nannyName() + " can see the gift list." : (j.error || "Something went wrong."));
+    WRAP.items = j.items || []; WRAP.err = ""; WRAP.at = Date.now();
+  } catch(e){ WRAP.err = e.message || "Couldn't reach the gift list. Check your connection."; if(op) toast(WRAP.err); }
+  WRAP.busy = false;
+  if(tab === "wrap" || tab === "home") autoRender();
+}
+function wrapSub(){
+  if(!WRAP.items) return "The boys' gifts, by name";
+  const n = WRAP.items.length, w = WRAP.items.filter(x => x.wrapped).length;
+  return n ? (w === n ? "All " + n + " wrapped" : w + " of " + n + " wrapped") : "No gifts yet";
+}
+function renderWrap(){
+  if(!WRAP.items){ if(!WRAP.busy) wrapLoad(); return `<div class="panel"><p class="empty">${WRAP.err ? esc(WRAP.err) : "Loading the gift list…"}</p></div>`; }
+  if(Date.now() - WRAP.at > 60000 && !WRAP.busy) wrapLoad();
+  const head = `<section class="panel"><h2 style="margin-top:0">Gifts to Wrap</h2><p class="note">Every Christmas gift bought for the boys, by name, so you know whose is whose. Tick the box when a gift is wrapped. Wrapped gifts move to the bottom. Tip: write the boy's name on the tag right away.</p></section>`;
+  const box = k => { const mine = WRAP.items.filter(x => x.who === k).sort((a,b) => (a.wrapped - b.wrapped) || a.what.localeCompare(b.what)), w = mine.filter(x => x.wrapped).length;
+    return `<section class="panel"><h3><span class="dot" style="background:${kidColor((kids().find(c => c.name === k) || {}).id || "")}"></span>${esc(k)}'s gifts · ${w} of ${mine.length} wrapped</h3>
+    ${mine.length ? `<ul class="list">${mine.map(x => `<li class="${x.wrapped?"done":""}"><input type="checkbox" class="check" data-wrap="${esc(x.id)}" ${x.wrapped?"checked":""} ${readOnly?"disabled":""} aria-label="Wrapped: ${esc(x.what)}"><div class="grow"><div class="t">${esc(x.what)}</div></div>${x.wrapped?`<span class="chip good">Wrapped</span>`:""}</li>`).join("")}</ul>` : `<p class="empty">No gifts for ${esc(k)} yet.</p>`}</section>`; };
+  return head + WRAP_KIDS.map(box).join("");
+}
+function bindWrap(){
+  document.querySelectorAll("[data-wrap]").forEach(c => c.onchange = () => {
+    const it = (WRAP.items || []).find(x => x.id === c.dataset.wrap); if(it) it.wrapped = c.checked; render();
+    wrapLoad("wrap", {id: c.dataset.wrap, wrapped: c.checked}); });
 }
 
 /* ---------- Home: a greeting, then the menu squares (like the salon apps' homepages) ---------- */
@@ -1022,17 +1060,20 @@ let homeCat = "";
 function nannyHome(t, s, openTodos, due){
   const wk = weekShifts(mondayOf(t)).reduce((n,x)=>n+hrs(x.start,x.end),0);
   const mom = isMom();
+  if(wrapSeason() && !WRAP.items && !WRAP.busy && !WRAP.err) setTimeout(() => wrapLoad(), 0);
   const CATS = mom ? [
     {k:"day", l:"Today", sub: s && s.start ? nannyName()+" at "+fmtT(s.start) : "", items:[["today","Today","What's happening today"],["todos","To-dos",openTodos?openTodos+" open":"All caught up"]]},
     {k:"hours", l:nannyName(), sub: wk ? fmtH(wk)+" hrs this week" : "", items:[["hours","Hours & Pay","Shifts, clock-ins and pay"],["schedule","Schedule","Weekly plan & daily routine"]]},
     {k:"boys", l:"The Boys", sub: due ? due+" due soon" : "", items:[["school","School",due?due+" due soon":"Homework, tests & grades"],["activities","Activities","Practices, games & rides"]]},
     {k:"house", l:"The House", sub: "", items:[["contacts","Contacts & Logins","People, school, takeout & Walmart"],["notes","Family Facts","House rules & good to know"],["@exp","Kids' Expenses","Shared costs with John"],["@cal","Family Calendar","Opens Google Calendar"],["@setup","Family setup","Names, pay and settings"]]},
-    ...(S.grocOn ? [{k:"groc", go:"groceries", l:"Grocery & Supply Orders", sub: grocSub()}] : [])] : [
+    ...(S.grocOn ? [{k:"groc", go:"groceries", l:"Grocery & Supply Orders", sub: grocSub()}] : []),
+    ...(wrapSeason() ? [{k:"wrap", go:"wrap", l:"Gifts to Wrap", sub: wrapSub()}] : [])] : [
     {k:"day", l:"My Day", sub: s && s.start ? fmtT(s.start)+" – "+fmtT(s.end) : "Off today", items:[["today","Today","Clock in and your checklist"],["todos","To-dos",openTodos?openTodos+" open":"All caught up"]]},
     {k:"hours", l:"My Hours", sub: wk ? fmtH(wk)+" hrs this week" : "", items:[["hours","My Hours","Clock in, out and fix times"],["schedule","My Schedule","Weekly plan & daily routine"]]},
     {k:"boys", l:"The Boys", sub: due ? due+" due soon" : "", items:[["school","School",due?due+" due soon":"Homework, tests & grades"],["activities","Activities","Practices, games & rides"]]},
     {k:"house", l:"The House", sub: "", items:[["contacts","Contacts & Logins","People, school, takeout & Walmart"],["notes","Family Facts","House rules & good to know"],["@cal","Family Calendar","Opens Google Calendar"]]},
-    ...(S.grocOn ? [{k:"groc", go:"groceries", l:"Grocery & Supply Orders", sub: grocSub()}] : [])];
+    ...(S.grocOn ? [{k:"groc", go:"groceries", l:"Grocery & Supply Orders", sub: grocSub()}] : []),
+    ...(wrapSeason() ? [{k:"wrap", go:"wrap", l:"Gifts to Wrap", sub: wrapSub()}] : [])];
   const link = ([k,l,sub]) => (k === "@cal" ? `<a href="https://calendar.google.com" target="_blank" rel="noopener">${esc(l)}</a>`
     : k === "@exp" ? `<a href="kids-expenses/">${esc(l)}</a>`
     : k === "@setup" ? (readOnly ? "" : `<button type="button" id="setupBtn">${esc(l)}</button>`)
@@ -1158,7 +1199,7 @@ function renderKid(){
 
 function bind(){
   const on = (sel, fn) => { const el = $(sel); if(el) el.onclick = fn; };
-  on("#setupBtn", setupForm); bindClock(); bindGroceries();
+  on("#setupBtn", setupForm); bindClock(); bindGroceries(); bindWrap();
   on("#wkPrev", () => { weekStart = addDays(weekStart,-7); render(); });
   on("#wkNext", () => { weekStart = addDays(weekStart,7); render(); });
   on("#addShift", () => shiftForm(null));
@@ -1247,9 +1288,10 @@ async function signIn(p, remember){
   }
 }
 $("#rbarBtn").onclick = () => { const b = $("#rbarBtn"); if(!db || b.disabled) return; b.disabled = true; b.textContent = "Refreshing…";
+  if(tab === "wrap") wrapLoad();
   refresh().then(render).catch(() => toast("Couldn't refresh. Check your connection and try again.")).finally(() => { b.disabled = false; b.textContent = "Refresh"; });
 };
-$("#signOut").onclick = () => { try { localStorage.removeItem("fhb-pin"); } catch(e){} db = null; pin = ""; kidMode = ""; delete document.documentElement.dataset.kid; $("h1").textContent = "Family Home Base"; render(); };
+$("#signOut").onclick = () => { try { localStorage.removeItem("fhb-pin"); } catch(e){} WRAP = {items:null, err:"", busy:false, at:0}; db = null; pin = ""; kidMode = ""; delete document.documentElement.dataset.kid; $("h1").textContent = "Family Home Base"; render(); };
 setInterval(() => { if(db && document.visibilityState === "visible" && !typing()) refresh().then(autoRender).catch(()=>{}); }, 30000);
 document.addEventListener("visibilitychange", () => { if(db && document.visibilityState === "visible") refresh().then(autoRender).catch(()=>{}); });
 let saved = ""; try { saved = localStorage.getItem("fhb-pin") || ""; } catch(e){}
