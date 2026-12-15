@@ -128,6 +128,14 @@ details.fact>summary::after{content:"+";font-family:var(--body);font-size:20px;c
 details.fact[open]>summary::after{content:"–"}
 .fbody{padding:0 2px 14px}
 .fsub{font-weight:600;margin:10px 0 2px}
+.rsub{display:block;font-family:var(--body);font-size:12px;color:var(--muted);margin-top:2px}
+.ring{list-style:none;margin:4px 0;padding:0;display:grid;gap:7px}
+.ring li{display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.rdot{width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center}
+.rdot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.rsteps{margin:4px 0;padding-left:0;list-style:none;counter-reset:st;display:grid;gap:10px;line-height:1.5}
+.rsteps li{counter-increment:st;display:flex;gap:10px}
+.rsteps li::before{content:counter(st);flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .fl{margin:4px 0;padding-left:20px;display:grid;gap:5px;line-height:1.45}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .pli .grow{min-width:150px}
@@ -308,7 +316,7 @@ const S = { settings:null, shifts:[], assignments:[], grades:[], activities:[], 
 /* Paste the Google Apps Script web app URL here (see README). */
 const API_URL = "https://script.google.com/macros/s/AKfycbyDlWMekHzV-qmFuJlhylWXOLh5gCbzc0m0FAJ-KnjjqlzRTzkTZfO1HYfeqiAFJEod/exec";
 let db = null, pin = "", isOwner = true, kidMode = "", viewAs = "mom", tab = "home", kidFilter = "all", weekStart = mondayOf(new Date()), readOnly = false;
-if(/^#(home|today|hours|schedule|school|activities|todos|notes|contacts|groceries)$/.test(location.hash)) tab = location.hash.slice(1);
+if(/^#(home|today|hours|schedule|school|activities|todos|notes|contacts|groceries|dinner)$/.test(location.hash)) tab = location.hash.slice(1);
 /* Back: the page before, then Home, then Pretty Life when she opened this from there (?from=life). The title goes Home. */
 const LIFE = "https://prettyteam.taffetadesign.com/briefing/";
 let fromLife = false;
@@ -919,6 +927,159 @@ function bindGroceries(){
     grocOpen = u.store; save("groceries", null, {store: u.store, name: u.name, wid: u.wid || "", link: u.link || (u.wid ? "https://www.walmart.com/ip/" + u.wid : u.q && u.store === "walmart" ? "https://www.walmart.com/search?q=" + encodeURIComponent(u.q) : ""), img: u.img || "", who: myName(), got: false, gotAt: ""}); });
 }
 
+/* ---------- Dinner Ideas & Recipes: easy family dinners with every step spelled out, so no one has to ask.
+   Recipes live in this code (they don't change much). "We're out of these" adds checked items to the grocery list. ---------- */
+const DINNER_BASICS = [
+  "Read the whole recipe first, start to finish, before you turn anything on.",
+  "Set a timer on your phone for every step that says a time.",
+  "The oven takes about 10 minutes to heat up. It beeps when it's ready.",
+  "Use oven mitts for anything that comes out of the oven or off the stove. Pans stay hot for 10 minutes.",
+  "Raw meat: wash your hands with soap right after you touch it. Don't let raw meat touch food that won't be cooked (salad, bread).",
+  "Meat is done when the middle has no pink. Cut the biggest piece in half to check. If there's still pink, cook 5 more minutes and check again.",
+  "Leftovers: let them cool 30 minutes, put them in a container with a lid, and put them in the fridge. Good for 3 days."];
+const RECIPES = [
+  {id:"meatballs", name:"Our Meatballs", sub:"Family favorite · about 45 minutes · makes about 30",
+    intro:"Half go in red sauce and half stay plain, because we like them both ways. Serve with a Caesar salad.",
+    need:[["2 pounds meatball mix (beef, pork & veal)","bagliani","Buy at Bagliani's. Ask for the meatball mix."],
+      ["2 eggs","walmart"],
+      ["1 cup breadcrumbs","bagliani","We usually have these at home."],
+      ["½ cup grated cheese (Locatelli or Parmesan)","bagliani"],
+      ["⅓ cup almond milk","walmart"],
+      ["2 teaspoons crushed garlic","walmart","From the jar of crushed garlic. Or 2 fresh cloves, pressed."],
+      ["1 tablespoon Italian seasoning","walmart"],
+      ["1 teaspoon hot sauce","walmart"],
+      ["1 teaspoon salt",""],
+      ["½ teaspoon black pepper",""],
+      ["Red sauce","bagliani","It's in the fridge now."],
+      ["Aluminum foil","walmart"],
+      ["Caesar salad kit (see the Caesar Salad recipe)","walmart"]],
+    tools:"1 big mixing bowl · 1 large baking sheet pan (the flat metal pan with low sides) · measuring cups and spoons · a fork · a medium pot with a lid (for the sauce) · oven mitts",
+    steps:[
+      "Turn the oven on to Bake, 400°F. Let it heat while you mix (about 10 minutes).",
+      "Cover the whole baking sheet pan with foil. Fold the foil over the edges so no metal shows.",
+      "Crack the 2 eggs into the big bowl. Pick out any shell. Beat them with a fork for 30 seconds, until yellow all the way through.",
+      "Add to the eggs: ⅓ cup almond milk, 2 teaspoons crushed garlic, 1 tablespoon Italian seasoning, 1 teaspoon hot sauce, 1 teaspoon salt and ½ teaspoon pepper. Stir with the fork.",
+      "Add 1 cup breadcrumbs and ½ cup grated cheese. Stir until it looks like wet sand. Wait 2 minutes so the crumbs get soft.",
+      "Add all 2 pounds of meat. Mix with clean hands. Squish it through your fingers until you can't see streaks of the crumb mix, about 1 minute. Don't keep squeezing after that, or the meatballs get hard.",
+      "Roll the meat into balls the size of a golf ball (about 1½ inches). Roll each one between your palms until it's smooth and round.",
+      "Line them up on the foil pan with a finger's width between each one. You'll have about 30.",
+      "Wash your hands with soap and warm water. Throw away the meat package.",
+      "Put the pan on the middle rack of the oven. Set a timer for 20 minutes.",
+      "At 20 minutes, use oven mitts to pull the pan out. Cut the biggest meatball in half. Done = brown on the outside and no pink in the middle. If you see pink, put the pan back for 5 more minutes and check again. Turn the oven off when they're done.",
+      "While they bake: pour the red sauce from the fridge into the medium pot (about 3 cups, enough to cover half the meatballs). Heat on the stove on Medium-Low. Stir every few minutes. Small bubbles = hot. If it bubbles hard or spits, turn it down to Low and put the lid on part way.",
+      "Use a spoon or tongs to move half the meatballs (about 15) into the hot sauce. Stir gently so they're covered. Leave the pot on Low for 10 minutes with the lid on.",
+      "Put the other half on a plate, plain."],
+    serve:"Put out the plain meatballs, the meatballs in sauce, and a bowl of Caesar salad. Extra grated cheese on the table. Leftovers keep 3 days in the fridge in a container with a lid."},
+  {id:"pasta", name:"Pasta with Red Sauce", sub:"About 25 minutes · feeds 4–6",
+    intro:"Easy with the meatballs, or on its own. Plan on 1 box (1 pound) of pasta.",
+    need:[["1 box (1 pound) pasta, like penne or rigatoni","walmart"],
+      ["1 tablespoon salt (for the water)",""],
+      ["Red sauce (about 3 cups)","bagliani","It's in the fridge now."],
+      ["Grated cheese (Locatelli or Parmesan)","bagliani"]],
+    tools:"1 big pot (the tallest one) · 1 medium pot for sauce · colander (the bowl with holes) · a big spoon · oven mitts",
+    steps:[
+      "Fill the big pot ¾ full with cold water. Put it on the biggest burner on High with the lid on.",
+      "Wait for big, fast bubbles that don't stop when you stir. That's a boil. It takes about 10–15 minutes.",
+      "Take the lid off. Add 1 tablespoon salt. Pour in the whole box of pasta. Stir right away so it doesn't stick.",
+      "Look at the box for the cooking time (usually 10–12 minutes). Set a timer. Stir every 2–3 minutes. Leave the lid off so it doesn't boil over. If the foam gets close to the top, turn it to Medium-High.",
+      "While it cooks, heat the sauce in the medium pot on Medium-Low, stirring every few minutes.",
+      "When the timer goes off, scoop out 1 piece with a spoon, blow on it, and bite it. Done = soft, but still a little firm in the middle. If it's hard, cook 1 more minute and taste again.",
+      "Turn the burner off. Put the colander in the empty sink. With oven mitts on, slowly pour the pasta into the colander. Pour away from you. The steam is very hot.",
+      "Shake the colander 2–3 times to drain the water. Pour the pasta back into the big pot (burner still off).",
+      "Pour in about 2 cups of the hot sauce and stir until all the pasta is coated. Keep the rest of the sauce in its pot for anyone who wants more."],
+    serve:"Serve in bowls with grated cheese on top. Add meatballs or a Caesar salad on the side."},
+  {id:"caesar", name:"Caesar Salad", sub:"5 minutes · the side we always have",
+    intro:"Make it right before you eat, so the lettuce stays crunchy.",
+    need:[["1 bag Caesar salad kit (has the lettuce, dressing, croutons and cheese inside)","walmart","In the bagged salad section."]],
+    tools:"1 big bowl · salad tongs or 2 big spoons · scissors",
+    steps:[
+      "Open the big bag with scissors. Take out the small packets (dressing, croutons, cheese) and set them aside.",
+      "Pour the lettuce into the big bowl.",
+      "Cut open the dressing packet and squeeze all of it over the lettuce.",
+      "Toss with tongs for 30 seconds: lift from the bottom and turn it over, again and again, until every leaf is shiny.",
+      "Sprinkle the cheese and croutons on top. Toss 2 more times."],
+    serve:"Put the bowl on the table with the tongs. To make it a full dinner, cut cooked chicken strips into bites and put them on top."},
+  {id:"tacos", name:"Beef Tacos", sub:"About 25 minutes · the boys build their own",
+    intro:"One pan of meat, and everyone adds their own toppings.",
+    need:[["1 pound ground beef","walmart"],
+      ["1 packet taco seasoning","walmart"],
+      ["Taco shells or small flour tortillas (1 box or bag)","walmart"],
+      ["1 bag shredded Mexican cheese","walmart"],
+      ["Shredded lettuce","walmart"],
+      ["Sour cream and salsa","walmart"]],
+    tools:"1 large frying pan (12 inch) · a wooden spoon or spatula · a measuring cup · a small bowl or empty can for the grease",
+    steps:[
+      "Put the frying pan on a big burner on Medium-High. Wait 1 minute for it to get hot.",
+      "Put in all of the ground beef. Break it into small crumbles with the spoon.",
+      "Cook 8–10 minutes. Stir and break it up every minute. Done = brown all over with no pink left.",
+      "Turn the burner off. If there's a lot of grease (liquid fat) in the pan, tip the pan a little and spoon the grease into the small bowl or can. Never pour grease down the sink. Let it cool, then throw it in the trash.",
+      "Turn the burner back on to Medium. Add the taco seasoning and the water the packet says (usually ⅔ cup). Stir.",
+      "Let it bubble 5 minutes, stirring now and then, until the water is almost gone and the meat is thick. Turn the burner off.",
+      "Warm the shells: hard shells go in the oven at the temperature on the box (usually 325°F for 5–7 minutes). Soft tortillas: wrap 5 in a damp paper towel and microwave 30 seconds.",
+      "Put the cheese, lettuce, sour cream and salsa in small bowls with spoons."],
+    serve:"Put the meat, the shells and the toppings on the counter. The boys fill their own tacos."},
+  {id:"sausage", name:"Sausage, Peppers & Potatoes", sub:"About 50 minutes · one pan, little cleanup",
+    intro:"Everything cooks together on one pan in the oven.",
+    need:[["1½ pounds Italian sausage links (Bagliani's homemade)","bagliani","Ask for sweet or mild for the boys."],
+      ["1½ pounds small potatoes (baby gold or red)","walmart"],
+      ["2 bell peppers (red, yellow or green)","walmart"],
+      ["1 onion","walmart"],
+      ["3 tablespoons olive oil","walmart"],
+      ["1 teaspoon Italian seasoning","walmart"],
+      ["1 teaspoon salt and ½ teaspoon pepper",""],
+      ["Aluminum foil","walmart"]],
+    tools:"1 large baking sheet pan · a cutting board and sharp knife · a big bowl · tongs · oven mitts",
+    steps:[
+      "Turn the oven on to Bake, 425°F. Cover the baking sheet pan with foil.",
+      "Wash the potatoes. Cut each one in half, then in half again (4 pieces each, about the size of a big grape).",
+      "Cut the tops off the peppers and pull out the seeds. Cut them into strips as wide as your finger. Peel the onion and cut it into strips the same size.",
+      "Put the potatoes, peppers and onion in the big bowl. Add 3 tablespoons olive oil, 1 teaspoon Italian seasoning, 1 teaspoon salt and ½ teaspoon pepper. Mix with your hands until everything is shiny.",
+      "Spread the vegetables flat on the pan in one layer. Put the sausage links on top, with space between them.",
+      "Wash your hands with soap (raw sausage).",
+      "Bake on the middle rack for 20 minutes.",
+      "With oven mitts, pull out the pan. Use tongs to turn each sausage over and stir the vegetables. Bake 20 more minutes.",
+      "Check: cut the biggest sausage in half. Done = no pink inside and clear juice. Poke a potato with a fork. Done = the fork slides in easily. If not, bake 5–10 more minutes."],
+    serve:"Cut the sausages into pieces as big as a thumb. Serve everything from the pan with a Caesar salad on the side."}];
+const DINNER_IDEAS = [
+  "Dinner is ready by 5:30. Start cooking about 45 minutes before (4:45 for meatballs).",
+  "Leftover meatballs = meatball subs the next night. Warm the meatballs in sauce, put them on rolls, add a slice of cheese, and bake at 350°F for 5 minutes.",
+  "Pasta with red sauce + leftover meatballs + Caesar salad.",
+  "Chicken strips in the air fryer, cut up on top of a Caesar salad.",
+  "Bagliani's pre-made chicken salad on rolls, when there's no time to cook.",
+  "Takeout: our favorites are on Contacts & Logins."];
+let dinnerOpen = "";
+function renderDinner(){
+  const canAdd = S.grocOn && !readOnly, store = k => (STORES.find(s => s.k === k) || {}).name || "";
+  const recipe = r => `<details class="fact" ${dinnerOpen===r.id?"open":""} data-dinner="${r.id}"><summary><span>${esc(r.name)}<small class="rsub">${esc(r.sub)}</small></span></summary><div class="fbody">
+    <p style="margin:0 0 10px">${esc(r.intro)}</p>
+    <div class="fsub">What you need</div>
+    <ul class="ring">${r.need.map(([t,k,n],i) => `<li>${canAdd && k ? `<input type="checkbox" class="check" data-ring="${i}" aria-label="We're out of ${esc(t)}">` : `<span class="rdot"></span>`}<div><div>${esc(t)}</div>${n?`<div class="meta">${esc(n)}</div>`:""}</div></li>`).join("")}</ul>
+    ${canAdd ? `<div class="row" style="justify-content:flex-start;gap:8px;margin:8px 0 2px"><button type="button" class="btn small" data-radd="${r.id}">Add checked to the grocery list</button></div><p class="note" style="margin:2px 0 0">Check anything we're out of, then tap the button. It goes on the right store's list (${[...new Set(r.need.map(x=>x[1]).filter(Boolean))].map(store).join(" or ")}).</p>` : ""}
+    <div class="fsub">Pans &amp; tools</div><p style="margin:2px 0 0">${esc(r.tools)}</p>
+    <div class="fsub">Steps</div>
+    <ol class="rsteps">${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+    <div class="fsub">How to serve it</div><p style="margin:2px 0 0">${esc(r.serve)}</p>
+  </div></details>`;
+  return `<section class="panel"><h3 style="margin-bottom:2px">Dinner Ideas &amp; Recipes</h3>
+    <p class="note" style="margin-top:0">Tap a dinner to see what you need and every step.</p>
+    <details class="fact" ${dinnerOpen==="basics"?"open":""} data-dinner="basics"><summary><span>Before You Cook<small class="rsub">Read this once</small></span></summary><div class="fbody"><ul class="fl">${DINNER_BASICS.map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div></details>
+    ${RECIPES.map(recipe).join("")}
+    <details class="fact" ${dinnerOpen==="ideas"?"open":""} data-dinner="ideas"><summary><span>Quick Dinner Ideas<small class="rsub">For busy nights</small></span></summary><div class="fbody"><ul class="fl">${DINNER_IDEAS.map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div></details>
+  </section>`;
+}
+function bindDinner(){
+  document.querySelectorAll("details[data-dinner]").forEach(d => d.ontoggle = () => { if(d.open && d.isConnected){ dinnerOpen = d.dataset.dinner;
+    document.querySelectorAll("details[data-dinner]").forEach(o => { if(o !== d) o.open = false; }); } });
+  document.querySelectorAll("[data-radd]").forEach(b => b.onclick = async () => {
+    const r = RECIPES.find(x => x.id === b.dataset.radd), box = b.closest(".fbody"); if(!r || !box) return;
+    const picks = [...box.querySelectorAll("[data-ring]:checked")].map(c => r.need[Number(c.dataset.ring)]);
+    if(!picks.length) return toast("Check what we're out of first, then tap the button.");
+    const have = new Set(S.groceries.filter(g => !g.usual && !g.got).map(g => g.store + "|" + g.name.toLowerCase()));
+    let n = 0;
+    for(const [t,k] of picks){ if(have.has(k + "|" + t.toLowerCase())) continue; await save("groceries", null, {store:k, name:t, who:myName(), got:false, gotAt:""}); n++; }
+    toast(n ? "Added " + n + " to the grocery list." : "Those are already on the grocery list.");
+  });
+}
 function renderContacts(){
   const sec = noteSections(), people = parsePeople((sec["FAMILY & OTHER CONTACTS"]||[]).concat(sec["CONTACTS"]||[]));
   const med = p => /pediatric|ortho|chiro|behavioral|therap|specialist|dr\.|doctor|dental|dentist/i.test(p.name+" "+p.role);
@@ -1010,7 +1171,7 @@ function drawPage(){
 
   if(tab === "home"){ m.innerHTML = top + renderHome(); bind(); return; }
   if(tab === "schedule"){ m.innerHTML = top + renderSchedule(); bind(); fitSched(); return; }
-  const body = {today:renderToday, hours:renderHours, school:renderSchool, activities:renderActivities, todos:renderTodos, notes:renderNotes, contacts:renderContacts, groceries:renderGroceries}[tab]();
+  const body = {today:renderToday, hours:renderHours, school:renderSchool, activities:renderActivities, todos:renderTodos, notes:renderNotes, contacts:renderContacts, groceries:renderGroceries, dinner:renderDinner}[tab]();
   m.innerHTML = top + body;
   bind();
 }
@@ -1027,12 +1188,14 @@ function nannyHome(t, s, openTodos, due){
     {k:"hours", l:nannyName(), sub: wk ? fmtH(wk)+" hrs this week" : "", items:[["hours","Hours & Pay","Shifts, clock-ins and pay"],["schedule","Schedule","Weekly plan & daily routine"]]},
     {k:"boys", l:"The Boys", sub: due ? due+" due soon" : "", items:[["school","School",due?due+" due soon":"Homework, tests & grades"],["activities","Activities","Practices, games & rides"]]},
     {k:"house", l:"The House", sub: "", items:[["contacts","Contacts & Logins","People, school, takeout & Walmart"],["notes","Family Facts","House rules & good to know"],["@exp","Kids' Expenses","Shared costs with John"],["@cal","Family Calendar","Opens Google Calendar"],["@setup","Family setup","Names, pay and settings"]]},
-    ...(S.grocOn ? [{k:"groc", go:"groceries", l:"Grocery & Supply Orders", sub: grocSub()}] : [])] : [
+    ...(S.grocOn ? [{k:"groc", go:"groceries", l:"Grocery & Supply Orders", sub: grocSub()}] : []),
+    {k:"dinner", go:"dinner", l:"Dinner Ideas & Recipes", sub:"Every step, start to finish"}] : [
     {k:"day", l:"My Day", sub: s && s.start ? fmtT(s.start)+" – "+fmtT(s.end) : "Off today", items:[["today","Today","Clock in and your checklist"],["todos","To-dos",openTodos?openTodos+" open":"All caught up"]]},
     {k:"hours", l:"My Hours", sub: wk ? fmtH(wk)+" hrs this week" : "", items:[["hours","My Hours","Clock in, out and fix times"],["schedule","My Schedule","Weekly plan & daily routine"]]},
     {k:"boys", l:"The Boys", sub: due ? due+" due soon" : "", items:[["school","School",due?due+" due soon":"Homework, tests & grades"],["activities","Activities","Practices, games & rides"]]},
     {k:"house", l:"The House", sub: "", items:[["contacts","Contacts & Logins","People, school, takeout & Walmart"],["notes","Family Facts","House rules & good to know"],["@cal","Family Calendar","Opens Google Calendar"]]},
-    ...(S.grocOn ? [{k:"groc", go:"groceries", l:"Grocery & Supply Orders", sub: grocSub()}] : [])];
+    ...(S.grocOn ? [{k:"groc", go:"groceries", l:"Grocery & Supply Orders", sub: grocSub()}] : []),
+    {k:"dinner", go:"dinner", l:"Dinner Ideas & Recipes", sub:"Every step, start to finish"}];
   const link = ([k,l,sub]) => (k === "@cal" ? `<a href="https://calendar.google.com" target="_blank" rel="noopener">${esc(l)}</a>`
     : k === "@exp" ? `<a href="kids-expenses/">${esc(l)}</a>`
     : k === "@setup" ? (readOnly ? "" : `<button type="button" id="setupBtn">${esc(l)}</button>`)
@@ -1158,7 +1321,7 @@ function renderKid(){
 
 function bind(){
   const on = (sel, fn) => { const el = $(sel); if(el) el.onclick = fn; };
-  on("#setupBtn", setupForm); bindClock(); bindGroceries();
+  on("#setupBtn", setupForm); bindClock(); bindGroceries(); bindDinner();
   on("#wkPrev", () => { weekStart = addDays(weekStart,-7); render(); });
   on("#wkNext", () => { weekStart = addDays(weekStart,7); render(); });
   on("#addShift", () => shiftForm(null));
@@ -1191,7 +1354,7 @@ function bind(){
     save("settings","main", Object.assign({}, strip(S.settings||{}), {trashStart: ks[(i+1)%ks.length].id})); });
   document.querySelectorAll("[data-ktab]").forEach(b => b.onclick = () => { kidTab = b.dataset.ktab; render(); });
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => goTab(b.dataset.go));
-  document.querySelectorAll("details.fact:not(.groc)").forEach(d => d.ontoggle = () => { if(d.open && d.isConnected){ factOpen = d.dataset.fact; document.querySelectorAll("details.fact:not(.groc)").forEach(o => { if(o !== d) o.open = false; }); } });
+  document.querySelectorAll("details.fact:not(.groc):not([data-dinner])").forEach(d => d.ontoggle = () => { if(d.open && d.isConnected){ factOpen = d.dataset.fact; document.querySelectorAll("details.fact:not(.groc):not([data-dinner])").forEach(o => { if(o !== d) o.open = false; }); } });
   document.querySelectorAll("[data-reveal]").forEach(b => b.onclick = () => { const v = b.previousElementSibling, show = b.textContent === "Show";
     v.textContent = show ? v.dataset.val : "••••••••"; b.textContent = show ? "Hide" : "Show"; });
   document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch(e){ b.textContent = "Couldn't copy"; }
