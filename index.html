@@ -984,7 +984,14 @@ function typing(){
   const q = $("#qaText"); return !!(q && q.value.trim());
 }
 /* The 30-second auto refresh still gets new data, but waits to redraw until nobody is typing. */
-const autoRender = () => { if(!typing()) render(); };
+/* On the Schedule page, a redraw rebuilds the schedule frame and jumps the page to the top, so skip it when the schedule has not changed.
+   Other pages keep the reader's scroll spot after the redraw. */
+const autoRender = () => {
+  if(typing()) return;
+  const f = $("#schedFrame");
+  if(tab === "schedule" && f && S.sched[f.dataset.lang] && schedShown === f.dataset.lang + "|" + S.sched[f.dataset.lang].html) return;
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+};
 function drawPage(){
   const t = new Date();
   $("#signOut").hidden = !db;
@@ -1087,8 +1094,10 @@ function renderSchedule(){
     ${share ? `<p class="note" style="margin-top:8px">An example of what a week looks like, to send to people. <b>Save or share as PDF</b> opens the print screen: choose Save as PDF on a computer, or tap Share on an iPhone to text or email it. <b>Copy as text</b> copies the week so you can paste it into a message. The PDF is also saved on your Mac in Alexandra_s Second Brain.</p>` : ""}
     <iframe id="schedFrame" class="schedframe notranslate" title="${esc(has[lang].title||"Schedule")}" sandbox="allow-same-origin allow-modals" data-lang="${lang}"></iframe>`;
 }
+let schedShown = "";
 function fitSched(){
   const f = $("#schedFrame"); if(!f) return; const lang = f.dataset.lang, d = S.sched[lang];
+  schedShown = lang + "|" + (d ? d.html : "");
   f.onload = () => { try { const b = f.contentDocument; f.style.height = Math.max(b.documentElement.scrollHeight, b.body.scrollHeight) + 24 + "px"; } catch(e){} };
   f.srcdoc = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><style>${SCHED_CSS[lang]} body{margin:0}</style></head><body>${d.html}</body></html>`;
 }
