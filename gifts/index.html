@@ -279,7 +279,7 @@ function itemHtml(g){
 
 /* ---------- Joe Owes Me (her ask 12-10): every bought gift for Joseph, Joe pays her back ---------- */
 const OWE_FOR = "Joseph";
-const oweList = () => forWho(OWE_FOR).filter(counts).sort((a, b) => a.date.localeCompare(b.date));
+const oweList = () => forWho(OWE_FOR).filter(g => counts(g) && Number(g.amount) > 0).sort((a, b) => a.date.localeCompare(b.date));
 function oweHtml(){
   const L = oweList(); if (!L.length) return "";
   return `<section class="card owe" aria-label="Joe Owes Me" style="margin-top:14px">
