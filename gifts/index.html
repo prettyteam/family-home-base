@@ -277,16 +277,16 @@ function itemHtml(g){
 }
 
 
-/* ---------- Joe Owes Me (her ask 12-10): every bought gift for Joseph, Joe pays her back ---------- */
-const OWE_FOR = "Joseph";
-const oweList = () => forWho(OWE_FOR).filter(g => counts(g) && Number(g.amount) > 0).sort((a, b) => a.date.localeCompare(b.date));
+/* ---------- Joe Owes Me (her ask 12-10, Isabella added 12-17): every bought gift for Joe's kids, Joe pays her back ---------- */
+const OWE_FOR = ["Joseph", "Isabella"];
+const oweList = () => S.items.filter(g => OWE_FOR.includes(g.who)).filter(g => counts(g) && Number(g.amount) > 0).sort((a, b) => a.date.localeCompare(b.date));
 function oweHtml(){
   const L = oweList(); if (!L.length) return "";
   return `<section class="card owe" aria-label="Joe Owes Me" style="margin-top:14px">
     <div class="label">Joe Owes Me</div>
     <div class="big num">${fmt(sumOf(L))}</div>
-    <p class="sub" style="margin:0">Every gift for ${OWE_FOR}. Joe pays you back.</p>
-    <div class="olist">${L.map(g => `<div class="orow"><div>${esc(g.what)}<small>${[niceDate(g.date), g.store].filter(Boolean).map(esc).join(" · ")}</small></div><b class="num">${fmt(g.amount)}</b></div>`).join("")}</div>
+    <p class="sub" style="margin:0">Every gift for ${OWE_FOR.join(" and ")}. Joe pays you back.</p>
+    <div class="olist">${L.map(g => `<div class="orow"><div>${esc(g.what)}<small>${[g.who, niceDate(g.date), g.store].filter(Boolean).map(esc).join(" · ")}</small></div><b class="num">${fmt(g.amount)}</b></div>`).join("")}</div>
   </section>`;
 }
 
