@@ -108,6 +108,7 @@ body:has(.rbar:not([hidden])){padding-bottom:calc(56px + env(safe-area-inset-bot
 .dpsteps ol{margin:6px 0 0;padding-left:22px}
 .dpsteps ol li{margin:3px 0}
 .dpsteps>li.past{opacity:.5}
+.dpsteps .dpabout{display:block;font-family:var(--body);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .dpsteps>li.now{background:var(--accent-soft);margin:0 -10px;padding:12px 10px;border-radius:10px;border-top-color:transparent}
 .dpsteps>li.now+li{border-top-color:transparent}
 .dpsteps .dpnow{display:inline-block;margin-top:4px;font-family:var(--body);font-size:10px;letter-spacing:.14em;text-transform:uppercase;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:2px 8px}
@@ -496,9 +497,9 @@ function homeTasksPanel(){
 /* ---------- TODAY: the day spelled out (Dec 30 2026, Alexandra: "each day is spelled out clearly when she first opens it under TODAY",
    "not just the generalized bullet points"). The steps come from the notes on that day's shifts, which are written in time order:
    "8:30 Get Julian ready ... 8:35 Leave home ...". Each time that starts a sentence starts a new step. Words before the first time
-   go in a "Good to know" box. Numbered parts like "(1) ... (2) ..." become a numbered list inside the step. */
+   go in a "Good to know" box. "About 5:30 ..." works too (dinner times are a ballpark) and shows "About" over the time. Numbered parts like "(1) ... (2) ..." become a numbered list inside the step. */
 let dayView = 0; // 0 = today, 1 = tomorrow
-const STEP_RE = /(^|[.!?)]\s+)(\d{1,2}):(\d{2})\s+(?=[A-Z(])/g;
+const STEP_RE = /(^|[.!?)]\s+)([Aa]bout\s+)?(\d{1,2}):(\d{2})\s+(?=[A-Z(])/g;
 function shiftSteps(sh){
   const note = String(sh.note || "").trim(), startH = Number(String(sh.start || "0").split(":")[0]) || 0;
   const hits = [...note.matchAll(STEP_RE)];
@@ -506,13 +507,13 @@ function shiftSteps(sh){
   const intro = note.slice(0, hits[0].index + hits[0][1].length).trim();
   let last = -1;
   const steps = hits.map((m, i) => {
-    let h = Number(m[2]); const mm = Number(m[3]);
+    let h = Number(m[3]); const mm = Number(m[4]);
     /* The notes leave off AM/PM. Before the shift's start hour means afternoon, and a step never goes back in time. */
     if(h < 12 && h < startH) h += 12;
     if(h * 60 + mm < last && h < 12) h += 12;
     last = h * 60 + mm;
     const from = m.index + m[0].length, to = i + 1 < hits.length ? hits[i+1].index + hits[i+1][1].length : note.length;
-    return {min: last, time: pad(h) + ":" + pad(mm), text: note.slice(from, to).trim()};
+    return {min: last, time: pad(h) + ":" + pad(mm), about: !!m[2], text: note.slice(from, to).trim()};
   });
   return {intro, steps};
 }
@@ -540,7 +541,7 @@ function dayPlan(){
   let n = -1;
   const list = rows.map(r => { if(r.brk) return `<li class="dpbreak">${esc(r.brk)}</li>`; n++;
     const cls = isToday && n < nowIdx ? "past" : isToday && n === nowIdx ? "now" : "";
-    return `<li class="${cls}"><div class="dpt">${fmtT(r.time)}${cls === "now" ? `<br><span class="dpnow">Now</span>` : ""}</div><div class="dpx">${stepHtml(r.text)}</div></li>`; }).join("");
+    return `<li class="${cls}"><div class="dpt">${r.about ? `<span class="dpabout">About</span>` : ""}${fmtT(r.time)}${cls === "now" ? `<br><span class="dpnow">Now</span>` : ""}</div><div class="dpx">${stepHtml(r.text)}</div></li>`; }).join("");
   const seg = `<div class="seg" role="group" aria-label="Which day"><button data-dayview="0" aria-pressed="${isToday}">Today</button><button data-dayview="1" aria-pressed="${!isToday}">Tomorrow</button></div>`;
   return `<section class="panel dayplan" aria-label="${isToday ? "Today" : "Tomorrow"}">
     <div class="dphead"><div><h2>${isToday ? "Today" : "Tomorrow"}</h2><p class="dpwhen">${DAYS_LONG[d.getDay()]}, ${d.toLocaleDateString(undefined,{month:"long",day:"numeric"})}${hoursTxt ? " · " + hoursTxt : ""}</p></div>${seg}</div>
