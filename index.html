@@ -326,10 +326,10 @@ try { const u = new URL(location.href);
 try { history.replaceState({fhb:tab, d:0}, ""); } catch(e){}
 function goTab(t){
   if(t !== tab){ try { history.pushState({fhb:t, d:((history.state && history.state.d) || 0) + 1}, ""); } catch(e){} }
-  tab = t; try{ localStorage.setItem("fhb-tab", tab); }catch(e){} render(); window.scrollTo(0,0);
+  tab = t; try{ localStorage.setItem("fhb-tab", tab); }catch(e){} renderTop();
 }
 function drawBack(){ $("#backBtn").hidden = !((db && !kidMode && tab !== "home") || (history.state && history.state.d > 0) || fromLife); }
-addEventListener("popstate", e => { if(e.state && e.state.fhb){ tab = e.state.fhb; render(); window.scrollTo(0,0); } });
+addEventListener("popstate", e => { if(e.state && e.state.fhb){ tab = e.state.fhb; renderTop(); } });
 
 const kids = () => (S.settings && S.settings.kids) || [];
 const kidById = id => kids().find(k => k.id === id);
@@ -357,6 +357,8 @@ async function refresh(){
   S.noSchool = j.data.noSchool || [];
   ["settings"].concat(COLLS).forEach(c => S.loaded[c] = true);
   S.loadedAt = new Date();
+  /* Remember if anything really changed, so the auto refresh only redraws the page when it has to. */
+  const sig = JSON.stringify([j.role, j.data]); S.changed = sig !== S.sig; S.sig = sig;
   return j.role;
 }
 function applyLocal(coll, id, data, mode){
@@ -1129,14 +1131,21 @@ function setupForm(){
 }
 
 /* Keep what someone is typing in the "Add to the list" box when the page redraws (for example after checking off another to-do). */
+/* Also keep the spot she scrolled to. Redrawing the page used to jump it back to the top (Dec 30 2026). */
+let keepY = 0, drawnAt = 0;
 function render(){
+  keepY = window.scrollY;
   const q = $("#qaText"), w = $("#qaWho");
   const draft = q ? {t:q.value, w:w && w.value, f:document.activeElement === q, s:q.selectionStart} : null;
   drawPage();
   const q2 = $("#qaText");
   if(draft && q2 && draft.t){ q2.value = draft.t; if($("#qaWho") && draft.w) $("#qaWho").value = draft.w; }
-  if(draft && q2 && draft.f){ q2.focus(); try { q2.setSelectionRange(draft.s, draft.s); } catch(e){} }
+  if(draft && q2 && draft.f){ q2.focus({preventScroll:true}); try { q2.setSelectionRange(draft.s, draft.s); } catch(e){} }
+  if(keepY && window.scrollY !== keepY) window.scrollTo(0, keepY);
+  drawnAt = Date.now();
 }
+/* Opening a new page starts at the top. */
+function renderTop(){ render(); keepY = 0; window.scrollTo(0,0); }
 /* Someone is typing: a popup is open, a box on the page has the cursor, or the to-do box has unsaved words. */
 function typing(){
   const a = document.activeElement;
@@ -1144,15 +1153,19 @@ function typing(){
   if(a && a.closest && a.closest("#main") && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit)$/.test(a.type)))) return true;
   const q = $("#qaText"); return !!(q && q.value.trim());
 }
-/* The 30-second auto refresh still gets new data, but waits to redraw until nobody is typing. */
-const autoRender = () => { if(!typing()) render(); };
+/* The 30-second auto refresh still gets new data, but waits to redraw until nobody is typing.
+   When nothing changed it only updates the "Updated" time (it still redraws every 5 minutes so times of day stay right). */
+const autoRender = () => { if(typing()) return; if(S.changed || Date.now() - drawnAt > 300000) render(); else stampUpdated(); };
+function stampUpdated(){
+  if(db && S.loadedAt){ const a = S.loadedAt, today = ymd(a) === ymd(new Date());
+    $("#rbarAt").textContent = "Updated " + (today ? "" : a.toLocaleDateString(undefined,{month:"short",day:"numeric"}) + ", ") + a.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}); }
+}
 function drawPage(){
   const t = new Date();
   $("#signOut").hidden = !db;
   drawBack();
   $("#rbar").hidden = !db;
-  if(db && S.loadedAt){ const a = S.loadedAt, today = ymd(a) === ymd(new Date());
-    $("#rbarAt").textContent = "Updated " + (today ? "" : a.toLocaleDateString(undefined,{month:"short",day:"numeric"}) + ", ") + a.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}); }
+  stampUpdated();
   $("#todayLine").textContent = DAYS_LONG[t.getDay()] + ", " + t.toLocaleDateString(undefined,{month:"long",day:"numeric"}) + (kids().length && !kidMode ? " · " + kids().map(k=>k.name).join(", ") : "");
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab===tab)));
   const m = $("#main");
@@ -1291,9 +1304,13 @@ function renderSchedule(){
     ${share ? `<p class="note" style="margin-top:8px">An example of what a week looks like, to send to people. <b>Save or share as PDF</b> opens the print screen: choose Save as PDF on a computer, or tap Share on an iPhone to text or email it. <b>Copy as text</b> copies the week so you can paste it into a message. The PDF is also saved on your Mac in Alexandra_s Second Brain.</p>` : ""}
     <iframe id="schedFrame" class="schedframe notranslate" title="${esc(has[lang].title||"Schedule")}" sandbox="allow-same-origin allow-modals" data-lang="${lang}"></iframe>`;
 }
+/* The schedule keeps its last height while it reloads, so the page doesn't shrink and jump to the top. */
+const schedH = {};
 function fitSched(){
   const f = $("#schedFrame"); if(!f) return; const lang = f.dataset.lang, d = S.sched[lang];
-  f.onload = () => { try { const b = f.contentDocument; f.style.height = Math.max(b.documentElement.scrollHeight, b.body.scrollHeight) + 24 + "px"; } catch(e){} };
+  if(schedH[lang]) f.style.height = schedH[lang];
+  f.onload = () => { try { const b = f.contentDocument; f.style.height = schedH[lang] = Math.max(b.documentElement.scrollHeight, b.body.scrollHeight) + 24 + "px"; } catch(e){}
+    if(keepY && window.scrollY !== keepY) window.scrollTo(0, keepY); };
   f.srcdoc = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><style>${SCHED_CSS[lang]} body{margin:0}</style></head><body>${d.html}</body></html>`;
 }
 
